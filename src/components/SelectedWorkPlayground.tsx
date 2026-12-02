@@ -98,7 +98,8 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
     const aim = ropes.querySelector<SVGPathElement>('.selected-game__aim');
     const paint = () => {
       const stretch = projectileStretch(fast, flying, reducedMotion.matches);
-      const pivotX = anchorX - 10 * handleScale;
+      const pivotX = 0;
+      const forkX = anchorX - 10 * handleScale;
       const angle = hintTilt * Math.PI / 180;
       const tiltPoint = (px: number, py: number) => ({
         x: pivotX + (px - pivotX) * Math.cos(angle) - (py - anchorY) * Math.sin(angle),
@@ -108,8 +109,9 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
       ball.style.transform = `translate3d(${ballPosition.x - projectileRadius}px, ${ballPosition.y - projectileRadius}px, 0) rotate(${flying ? Math.atan2(vy, vx) : angle}rad) scale(${stretch.x}, ${stretch.y})`;
       target.style.transform = `translate3d(${targetX - radius}px, ${targetY - radius}px, 0)`;
       ball.dataset.state = flying ? 'flying' : pointer === null ? 'ready' : 'dragging';
-      shaft?.setAttribute('d', `M 0 ${anchorY} L ${pivotX} ${anchorY}`);
-      handle?.setAttribute('d', `M ${pivotX} ${anchorY} L ${anchorX + 14 * handleScale} ${anchorY - 25 * handleScale} M ${pivotX} ${anchorY} L ${anchorX + 14 * handleScale} ${anchorY + 25 * handleScale}`);
+      shaft?.setAttribute('d', `M 0 ${anchorY} L ${forkX} ${anchorY}`);
+      shaft?.setAttribute('transform', `rotate(${hintTilt} ${pivotX} ${anchorY})`);
+      handle?.setAttribute('d', `M ${forkX} ${anchorY} L ${anchorX + 14 * handleScale} ${anchorY - 25 * handleScale} M ${forkX} ${anchorY} L ${anchorX + 14 * handleScale} ${anchorY + 25 * handleScale}`);
       handle?.setAttribute('transform', `rotate(${hintTilt} ${pivotX} ${anchorY})`);
       const pullX = anchorX - x, pullY = anchorY - y;
       const pullLength = Math.hypot(pullX, pullY);
