@@ -79,7 +79,7 @@
 .selected-game__target g circle:first-child { fill: color-mix(in srgb, var(--bg) 90%, transparent); }
 .selected-game__target g circle:last-child { fill: var(--accent); }
 .selected-game__target-focus { fill: none; stroke: #fff; stroke-width: 0.4; opacity: 0; pointer-events: none; }
-.selected-game__target:focus .selected-game__target-focus { opacity: 1; }
+.selected-game__target:focus-visible .selected-game__target-focus { opacity: 1; }
 
 .selected-game__trail, .selected-game__shockwave, .selected-game__spark, .selected-game__death {
   position: absolute;
