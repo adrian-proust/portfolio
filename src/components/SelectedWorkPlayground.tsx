@@ -39,6 +39,17 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
     let growAnimation: Animation | undefined;
     let ballGrowAnimation: Animation | undefined;
     let handleShake: Animation | undefined;
+    let guideAnimation: Animation | undefined;
+    let shineAnimation: Animation | undefined;
+    const guide = area.querySelector<HTMLElement>('.selected-game__guide-dot');
+    const shine = ball.querySelector<HTMLElement>('.selected-game__shine');
+    const shineStreak = ball.querySelector<HTMLElement>('.selected-game__shine-streak');
+    const cancelGuide = () => {
+      guideAnimation?.cancel();
+      shineAnimation?.cancel();
+      if (guide) guide.hidden = true;
+      if (shine) shine.hidden = true;
+    };
     const ballCore = ball.querySelector('.selected-game__ball-core');
     const dragHint = ball.querySelector<HTMLElement>('.selected-game__drag-hint');
     const hintRings = ball.querySelector<HTMLElement>('.selected-game__hint-rings');
@@ -78,6 +89,7 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
       growAnimation?.cancel();
       ballGrowAnimation?.cancel();
       handleShake?.cancel();
+      cancelGuide();
     };
     const lines = Array.from(ropes.querySelectorAll('line'));
     const handle = ropes.querySelector('path');
@@ -188,6 +200,7 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
       start();
     };
     const fire = () => {
+      cancelGuide();
       const pullX = anchorX - x;
       const pullY = anchorY - y;
       if (pullX < 5) { reset(); return; }
@@ -231,6 +244,7 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
     };
     const down = (event: PointerEvent) => {
       if (event.button !== 0 || event.pointerType !== 'mouse' || flying || pointer !== null) return;
+      cancelGuide();
       event.preventDefault();
       pointer = event.pointerId;
       ball.setPointerCapture(pointer);
@@ -245,6 +259,7 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
     const cancel = (event: PointerEvent) => { if (event.pointerId === pointer) reset(); };
     const keys = (event: KeyboardEvent) => {
       if (flying || pointer !== null) return;
+      if (['ArrowUp', 'ArrowDown', 'Space', 'Enter'].includes(event.code)) cancelGuide();
       if (event.code === 'ArrowUp' || event.code === 'ArrowDown') {
         event.preventDefault();
         x = Math.max(projectileRadius, anchorX - 40);
@@ -256,24 +271,35 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
         fire();
       }
     };
-    const wiggleSlingshot = () => {
-      handleShake?.cancel();
-      handleShake = handle?.animate(reducedMotion.matches ? [
-        { stroke: '#fff' }, { stroke: '#8d8a80' },
-      ] : [
-        { transform: 'rotate(0deg) translateX(0)' },
-        { transform: 'rotate(-7deg) translateX(-2px)', offset: 0.15 },
-        { transform: 'rotate(6deg) translateX(2px)', offset: 0.3 },
-        { transform: 'rotate(-5deg) translateX(-2px)', offset: 0.45 },
-        { transform: 'rotate(4deg) translateX(1px)', offset: 0.6 },
-        { transform: 'rotate(-2deg) translateX(-1px)', offset: 0.8 },
-        { transform: 'rotate(0deg) translateX(0)' },
-      ], { duration: reducedMotion.matches ? 200 : 750, easing: 'ease-in-out' });
+    const guideToBall = () => {
+      if (flying || pointer !== null || !guide || !shine || !shineStreak) return;
+      cancelGuide();
+      const startX = -area.getBoundingClientRect().left;
+      guide.hidden = false;
+      const travel = guide.animate([
+        { transform: `translate(${startX}px, ${anchorY}px) translate(-50%, -50%)`, opacity: 1 },
+        { transform: `translate(${x}px, ${y}px) translate(-50%, -50%)`, opacity: 1 },
+      ], { duration: reducedMotion.matches ? 1 : 650, easing: 'ease-in', fill: 'forwards' });
+      guideAnimation = travel;
+      travel.finished.then(() => {
+        if (guideAnimation !== travel) return;
+        guide.hidden = true;
+        shine.hidden = false;
+        const sweep = shineStreak.animate(reducedMotion.matches ? [
+          { opacity: 0.65 }, { opacity: 0 },
+        ] : [
+          { transform: 'translateX(-180%) skewX(-20deg)', opacity: 0 },
+          { transform: 'translateX(10%) skewX(-20deg)', opacity: 0.95, offset: 0.45 },
+          { transform: 'translateX(260%) skewX(-20deg)', opacity: 0 },
+        ], { duration: reducedMotion.matches ? 150 : 480, easing: 'ease-in-out' });
+        shineAnimation = sweep;
+        sweep.finished.then(() => { if (shineAnimation === sweep) shine.hidden = true; }, () => {});
+      }, () => {});
     };
     const targetKeys = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
-      if (!event.repeat) wiggleSlingshot();
+      if (!event.repeat) guideToBall();
     };
     const measure = () => {
       width = area.clientWidth;
@@ -284,7 +310,6 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
       const margin = bounds.left - areaBounds.left + padding;
       anchorX = Math.max(32, margin * 0.7);
       anchorY = height / 2;
-      if (handle) handle.style.transformOrigin = `${anchorX}px ${anchorY}px`;
       sideMargin = margin;
       const difficulty = targetDifficulty(scoreRef.current);
       radius = difficulty.radius;
@@ -315,7 +340,7 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
     ball.addEventListener('pointercancel', cancel);
     ball.addEventListener('lostpointercapture', cancel);
     ball.addEventListener('keydown', keys);
-    target.addEventListener('click', wiggleSlingshot);
+    target.addEventListener('click', guideToBall);
     target.addEventListener('keydown', targetKeys);
     const pause = () => { active = false; reset(); clearEffects(); };
     window.addEventListener('blur', pause);
@@ -338,7 +363,7 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
       ball.removeEventListener('pointercancel', cancel);
       ball.removeEventListener('lostpointercapture', cancel);
       ball.removeEventListener('keydown', keys);
-      target.removeEventListener('click', wiggleSlingshot);
+      target.removeEventListener('click', guideToBall);
       target.removeEventListener('keydown', targetKeys);
       window.removeEventListener('blur', pause);
       window.removeEventListener('focus', syncActive);
@@ -352,11 +377,12 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
       {children}
       {enabled && <div className="selected-game__layer">
         <svg ref={ropesRef} className="selected-game__ropes" aria-hidden="true"><path className="selected-game__handle" /><line /><line /><path className="selected-game__aim" visibility="hidden" /></svg>
+        <span className="selected-game__guide-dot" hidden aria-hidden="true" />
         <svg ref={targetRef} className="selected-game__target" viewBox="0 0 38 38" role="button" tabIndex={0} aria-label={slingshotTargetLabel}>
           <g><circle cx="19" cy="19" r="18" /><circle cx="19" cy="19" r="11" /><circle cx="19" cy="19" r="2" /></g>
           <circle className="selected-game__target-focus" cx="19" cy="19" r="19" />
         </svg>
-        <button ref={ballRef} type="button" className="selected-game__ball" aria-label="Slingshot: drag left and release to shoot" title="Drag left to aim, then release. Keyboard: arrows to aim, Space to shoot."><span className="selected-game__hint-rings" hidden={hasLaunchedRef.current} aria-hidden="true" /><span className="selected-game__ball-core" /><span className="selected-game__drag-hint" hidden={hasLaunchedRef.current} aria-hidden="true">drag me</span></button>
+        <button ref={ballRef} type="button" className="selected-game__ball" aria-label="Slingshot: drag left and release to shoot" title="Drag left to aim, then release. Keyboard: arrows to aim, Space to shoot."><span className="selected-game__hint-rings" hidden={hasLaunchedRef.current} aria-hidden="true" /><span className="selected-game__ball-core"><span className="selected-game__shine" hidden aria-hidden="true"><span className="selected-game__shine-streak" /></span></span><span className="selected-game__drag-hint" hidden={hasLaunchedRef.current} aria-hidden="true">drag me</span></button>
       </div>}
     </div>
   );
