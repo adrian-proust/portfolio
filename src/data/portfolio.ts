@@ -441,6 +441,7 @@ export const projects: Project[] = [
   },
   {
     id: 'cirque-ia',
+    showResources: false,
     links: [{ label: 'Watch the AI Circus trailer', url: 'https://www.youtube.com/watch?v=d_Gjuun_8vw', featuredVideo: true }],
     media: [
       {
@@ -473,7 +474,6 @@ export const projects: Project[] = [
       'Other challenges ask teams to generate images in Midjourney from very precise—and sometimes overly demanding—briefs. The often questionable results are compared and judged by the host, who enjoys poking fun at them to make the participants laugh.',
       'The game provides a gentle introduction to AI for people who are often far from being technology enthusiasts.',
     ],
-    credits: '© Les Coqs en Pâte',
   },
   {
     id: 'bastos',
