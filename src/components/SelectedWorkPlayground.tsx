@@ -39,16 +39,17 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
     let growAnimation: Animation | undefined;
     let ballGrowAnimation: Animation | undefined;
     let handleShake: Animation | undefined;
-    let guideAnimation: Animation | undefined;
+    let hintStarted: number | null = null;
+    let hintTilt = 0;
     let shineAnimation: Animation | undefined;
-    const guide = area.querySelector<HTMLElement>('.selected-game__guide-dot');
     const shine = ball.querySelector<HTMLElement>('.selected-game__shine');
     const shineStreak = ball.querySelector<HTMLElement>('.selected-game__shine-streak');
-    const cancelGuide = () => {
-      guideAnimation?.cancel();
+    const cancelHint = () => {
+      hintStarted = null;
+      hintTilt = 0;
       shineAnimation?.cancel();
-      if (guide) guide.hidden = true;
       if (shine) shine.hidden = true;
+      paint();
     };
     const ballCore = ball.querySelector('.selected-game__ball-core');
     const dragHint = ball.querySelector<HTMLElement>('.selected-game__drag-hint');
@@ -89,27 +90,38 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
       growAnimation?.cancel();
       ballGrowAnimation?.cancel();
       handleShake?.cancel();
-      cancelGuide();
+      cancelHint();
     };
     const lines = Array.from(ropes.querySelectorAll('line'));
-    const handle = ropes.querySelector('path');
+    const handle = ropes.querySelector<SVGPathElement>('.selected-game__handle');
+    const shaft = ropes.querySelector<SVGPathElement>('.selected-game__shaft');
     const aim = ropes.querySelector<SVGPathElement>('.selected-game__aim');
     const paint = () => {
       const stretch = projectileStretch(fast, flying, reducedMotion.matches);
-      ball.style.transform = `translate3d(${x - projectileRadius}px, ${y - projectileRadius}px, 0) rotate(${flying ? Math.atan2(vy, vx) : 0}rad) scale(${stretch.x}, ${stretch.y})`;
+      const pivotX = anchorX - 10 * handleScale;
+      const angle = hintTilt * Math.PI / 180;
+      const tiltPoint = (px: number, py: number) => ({
+        x: pivotX + (px - pivotX) * Math.cos(angle) - (py - anchorY) * Math.sin(angle),
+        y: anchorY + (px - pivotX) * Math.sin(angle) + (py - anchorY) * Math.cos(angle),
+      });
+      const ballPosition = flying ? { x, y } : tiltPoint(x, y);
+      ball.style.transform = `translate3d(${ballPosition.x - projectileRadius}px, ${ballPosition.y - projectileRadius}px, 0) rotate(${flying ? Math.atan2(vy, vx) : angle}rad) scale(${stretch.x}, ${stretch.y})`;
       target.style.transform = `translate3d(${targetX - radius}px, ${targetY - radius}px, 0)`;
       ball.dataset.state = flying ? 'flying' : pointer === null ? 'ready' : 'dragging';
-      handle?.setAttribute('d', `M 0 ${anchorY} L ${anchorX - 10 * handleScale} ${anchorY} L ${anchorX + 14 * handleScale} ${anchorY - 25 * handleScale} M ${anchorX - 10 * handleScale} ${anchorY} L ${anchorX + 14 * handleScale} ${anchorY + 25 * handleScale}`);
+      shaft?.setAttribute('d', `M 0 ${anchorY} L ${pivotX} ${anchorY}`);
+      handle?.setAttribute('d', `M ${pivotX} ${anchorY} L ${anchorX + 14 * handleScale} ${anchorY - 25 * handleScale} M ${pivotX} ${anchorY} L ${anchorX + 14 * handleScale} ${anchorY + 25 * handleScale}`);
+      handle?.setAttribute('transform', `rotate(${hintTilt} ${pivotX} ${anchorY})`);
       const pullX = anchorX - x, pullY = anchorY - y;
       const pullLength = Math.hypot(pullX, pullY);
       const aiming = pointer !== null && pullX >= 5;
       aim?.setAttribute('visibility', aiming ? 'visible' : 'hidden');
       if (aiming) aim?.setAttribute('d', `M ${x} ${y} l ${pullX / pullLength * 300} ${pullY / pullLength * 300}`);
       lines.forEach((line, i) => {
-        line.setAttribute('x1', String(anchorX + 14 * handleScale));
-        line.setAttribute('y1', String(anchorY + (i ? 25 : -25) * handleScale));
-        line.setAttribute('x2', String(flying ? anchorX : x));
-        line.setAttribute('y2', String(flying ? anchorY : y));
+        const tip = tiltPoint(anchorX + 14 * handleScale, anchorY + (i ? 25 : -25) * handleScale);
+        line.setAttribute('x1', String(tip.x));
+        line.setAttribute('y1', String(tip.y));
+        line.setAttribute('x2', String(flying ? anchorX : ballPosition.x));
+        line.setAttribute('y2', String(flying ? anchorY : ballPosition.y));
       });
     };
     const placeTarget = (first = false) => {
@@ -150,6 +162,11 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
       if (!active) return;
       const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.032) : 1 / 60;
       lastTime = now;
+      if (hintStarted !== null) {
+        const progress = Math.min(1, (now - hintStarted) / 850);
+        hintTilt = Math.sin(progress * Math.PI * 8) * 16 * (1 - progress);
+        if (progress === 1) { hintStarted = null; hintTilt = 0; }
+      }
       const previousTargetY = targetY;
       if (targetSpeed > 0) {
         const range = Math.min(240, height * 0.24);
@@ -159,7 +176,7 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
         if (targetY >= bottom) { targetY = bottom; targetDirection = -1; }
         if (targetY <= top) { targetY = top; targetDirection = 1; }
       }
-      if (!flying) { paint(); if (targetSpeed > 0) start(); return; }
+      if (!flying) { paint(); if (targetSpeed > 0 || hintStarted !== null) start(); return; }
       const nextX = x + vx * dt;
       const nextY = y + vy * dt;
       if (!reducedMotion.matches) {
@@ -200,7 +217,7 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
       start();
     };
     const fire = () => {
-      cancelGuide();
+      cancelHint();
       const pullX = anchorX - x;
       const pullY = anchorY - y;
       if (pullX < 5) { reset(); return; }
@@ -244,7 +261,7 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
     };
     const down = (event: PointerEvent) => {
       if (event.button !== 0 || event.pointerType !== 'mouse' || flying || pointer !== null) return;
-      cancelGuide();
+      cancelHint();
       event.preventDefault();
       pointer = event.pointerId;
       ball.setPointerCapture(pointer);
@@ -259,7 +276,7 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
     const cancel = (event: PointerEvent) => { if (event.pointerId === pointer) reset(); };
     const keys = (event: KeyboardEvent) => {
       if (flying || pointer !== null) return;
-      if (['ArrowUp', 'ArrowDown', 'Space', 'Enter'].includes(event.code)) cancelGuide();
+      if (['ArrowUp', 'ArrowDown', 'Space', 'Enter'].includes(event.code)) cancelHint();
       if (event.code === 'ArrowUp' || event.code === 'ArrowDown') {
         event.preventDefault();
         x = Math.max(projectileRadius, anchorX - 40);
@@ -271,35 +288,25 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
         fire();
       }
     };
-    const guideToBall = () => {
-      if (flying || pointer !== null || !guide || !shine || !shineStreak) return;
-      cancelGuide();
-      const startX = -area.getBoundingClientRect().left;
-      guide.hidden = false;
-      const travel = guide.animate([
-        { transform: `translate(${startX}px, ${anchorY}px) translate(-50%, -50%)`, opacity: 1 },
-        { transform: `translate(${x}px, ${y}px) translate(-50%, -50%)`, opacity: 1 },
-      ], { duration: reducedMotion.matches ? 1 : 650, easing: 'ease-in', fill: 'forwards' });
-      guideAnimation = travel;
-      travel.finished.then(() => {
-        if (guideAnimation !== travel) return;
-        guide.hidden = true;
-        shine.hidden = false;
-        const sweep = shineStreak.animate(reducedMotion.matches ? [
-          { opacity: 0.65 }, { opacity: 0 },
-        ] : [
-          { transform: 'translateX(-180%) skewX(-20deg)', opacity: 0 },
-          { transform: 'translateX(10%) skewX(-20deg)', opacity: 0.95, offset: 0.45 },
-          { transform: 'translateX(260%) skewX(-20deg)', opacity: 0 },
-        ], { duration: reducedMotion.matches ? 150 : 480, easing: 'ease-in-out' });
-        shineAnimation = sweep;
-        sweep.finished.then(() => { if (shineAnimation === sweep) shine.hidden = true; }, () => {});
-      }, () => {});
+    const highlightSlingshot = () => {
+      if (flying || pointer !== null || !shine || !shineStreak) return;
+      cancelHint();
+      if (!reducedMotion.matches) { hintStarted = performance.now(); start(); }
+      shine.hidden = false;
+      const sweep = shineStreak.animate(reducedMotion.matches ? [
+        { opacity: 0.65 }, { opacity: 0 },
+      ] : [
+        { transform: 'translateX(-180%) skewX(-20deg)', opacity: 0 },
+        { transform: 'translateX(10%) skewX(-20deg)', opacity: 0.95, offset: 0.45 },
+        { transform: 'translateX(260%) skewX(-20deg)', opacity: 0 },
+      ], { duration: reducedMotion.matches ? 150 : 480, easing: 'ease-in-out' });
+      shineAnimation = sweep;
+      sweep.finished.then(() => { if (shineAnimation === sweep) shine.hidden = true; }, () => {});
     };
     const targetKeys = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
-      if (!event.repeat) guideToBall();
+      if (!event.repeat) highlightSlingshot();
     };
     const measure = () => {
       width = area.clientWidth;
@@ -340,7 +347,7 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
     ball.addEventListener('pointercancel', cancel);
     ball.addEventListener('lostpointercapture', cancel);
     ball.addEventListener('keydown', keys);
-    target.addEventListener('click', guideToBall);
+    target.addEventListener('click', highlightSlingshot);
     target.addEventListener('keydown', targetKeys);
     const pause = () => { active = false; reset(); clearEffects(); };
     window.addEventListener('blur', pause);
@@ -363,7 +370,7 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
       ball.removeEventListener('pointercancel', cancel);
       ball.removeEventListener('lostpointercapture', cancel);
       ball.removeEventListener('keydown', keys);
-      target.removeEventListener('click', guideToBall);
+      target.removeEventListener('click', highlightSlingshot);
       target.removeEventListener('keydown', targetKeys);
       window.removeEventListener('blur', pause);
       window.removeEventListener('focus', syncActive);
@@ -376,8 +383,7 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
     <div className={`selected-game${enabled ? ' selected-game--enabled' : ''}${giant ? ' selected-game--giant' : ''}${fast ? ' selected-game--fast' : ''}`} ref={areaRef}>
       {children}
       {enabled && <div className="selected-game__layer">
-        <svg ref={ropesRef} className="selected-game__ropes" aria-hidden="true"><path className="selected-game__handle" /><line /><line /><path className="selected-game__aim" visibility="hidden" /></svg>
-        <span className="selected-game__guide-dot" hidden aria-hidden="true" />
+        <svg ref={ropesRef} className="selected-game__ropes" aria-hidden="true"><path className="selected-game__shaft" /><path className="selected-game__handle" /><line /><line /><path className="selected-game__aim" visibility="hidden" /></svg>
         <svg ref={targetRef} className="selected-game__target" viewBox="0 0 38 38" role="button" tabIndex={0} aria-label={slingshotTargetLabel}>
           <g><circle cx="19" cy="19" r="18" /><circle cx="19" cy="19" r="11" /><circle cx="19" cy="19" r="2" /></g>
           <circle className="selected-game__target-focus" cx="19" cy="19" r="19" />
