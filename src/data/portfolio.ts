@@ -113,11 +113,11 @@ export const socials: SocialLink[] = [
 ];
 
 export const about = {
-  lead: 'Trilingual Game Design Enthusiast',
+  lead: 'Trilingual Game Design Expert',
   contactLabel: 'Get in touch',
   sectionNames: { skills: 'Skills', education: 'Education' },
   paragraphs: [
-    "Hi! I'm Adrian and I hope you're having fun checking out my portfolio.",
+    "Hi! I'm Adrian and I hope you're having fun checking out my portfolio!",
     'This website offers a glimpse into my creative process in recent years, across a number of projects and fields. Whether in video games, board games or live events, I’ve faced various challenges in design. All these opportunities made me strive to devise concrete and helpful methods for all my future projects.',
   ],
 };

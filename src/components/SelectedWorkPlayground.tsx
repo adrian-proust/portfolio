@@ -39,8 +39,6 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
     let growAnimation: Animation | undefined;
     let ballGrowAnimation: Animation | undefined;
     let handleShake: Animation | undefined;
-    let targetHintAnimation: Animation | undefined;
-    const targetHint = ball.querySelector<HTMLElement>('.selected-game__target-hint');
     const ballCore = ball.querySelector('.selected-game__ball-core');
     const dragHint = ball.querySelector<HTMLElement>('.selected-game__drag-hint');
     const hintRings = ball.querySelector<HTMLElement>('.selected-game__hint-rings');
@@ -80,8 +78,6 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
       growAnimation?.cancel();
       ballGrowAnimation?.cancel();
       handleShake?.cancel();
-      targetHintAnimation?.cancel();
-      if (targetHint) targetHint.hidden = true;
     };
     const lines = Array.from(ropes.querySelectorAll('line'));
     const handle = ropes.querySelector('path');
@@ -260,23 +256,24 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
         fire();
       }
     };
-    const highlightBall = () => {
-      if (!targetHint) return;
-      targetHintAnimation?.cancel();
-      targetHint.hidden = false;
-      const animation = targetHint.animate([
-        { transform: 'scale(1)', opacity: 1 },
-        { transform: `scale(${reducedMotion.matches ? 1 : 1.45})`, opacity: 0 },
-      ], { duration: 900, iterations: 2, easing: 'ease-out' });
-      targetHintAnimation = animation;
-      animation.finished.then(() => {
-        if (targetHintAnimation === animation) targetHint.hidden = true;
-      }, () => {});
+    const wiggleSlingshot = () => {
+      handleShake?.cancel();
+      handleShake = handle?.animate(reducedMotion.matches ? [
+        { stroke: '#fff' }, { stroke: '#8d8a80' },
+      ] : [
+        { transform: 'rotate(0deg) translateX(0)' },
+        { transform: 'rotate(-7deg) translateX(-2px)', offset: 0.15 },
+        { transform: 'rotate(6deg) translateX(2px)', offset: 0.3 },
+        { transform: 'rotate(-5deg) translateX(-2px)', offset: 0.45 },
+        { transform: 'rotate(4deg) translateX(1px)', offset: 0.6 },
+        { transform: 'rotate(-2deg) translateX(-1px)', offset: 0.8 },
+        { transform: 'rotate(0deg) translateX(0)' },
+      ], { duration: reducedMotion.matches ? 200 : 750, easing: 'ease-in-out' });
     };
     const targetKeys = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
-      if (!event.repeat) highlightBall();
+      if (!event.repeat) wiggleSlingshot();
     };
     const measure = () => {
       width = area.clientWidth;
@@ -287,6 +284,7 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
       const margin = bounds.left - areaBounds.left + padding;
       anchorX = Math.max(32, margin * 0.7);
       anchorY = height / 2;
+      if (handle) handle.style.transformOrigin = `${anchorX}px ${anchorY}px`;
       sideMargin = margin;
       const difficulty = targetDifficulty(scoreRef.current);
       radius = difficulty.radius;
@@ -317,7 +315,7 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
     ball.addEventListener('pointercancel', cancel);
     ball.addEventListener('lostpointercapture', cancel);
     ball.addEventListener('keydown', keys);
-    target.addEventListener('click', highlightBall);
+    target.addEventListener('click', wiggleSlingshot);
     target.addEventListener('keydown', targetKeys);
     const pause = () => { active = false; reset(); clearEffects(); };
     window.addEventListener('blur', pause);
@@ -340,7 +338,7 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
       ball.removeEventListener('pointercancel', cancel);
       ball.removeEventListener('lostpointercapture', cancel);
       ball.removeEventListener('keydown', keys);
-      target.removeEventListener('click', highlightBall);
+      target.removeEventListener('click', wiggleSlingshot);
       target.removeEventListener('keydown', targetKeys);
       window.removeEventListener('blur', pause);
       window.removeEventListener('focus', syncActive);
@@ -356,8 +354,9 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
         <svg ref={ropesRef} className="selected-game__ropes" aria-hidden="true"><path className="selected-game__handle" /><line /><line /><path className="selected-game__aim" visibility="hidden" /></svg>
         <svg ref={targetRef} className="selected-game__target" viewBox="0 0 38 38" role="button" tabIndex={0} aria-label={slingshotTargetLabel}>
           <g><circle cx="19" cy="19" r="18" /><circle cx="19" cy="19" r="11" /><circle cx="19" cy="19" r="2" /></g>
+          <circle className="selected-game__target-focus" cx="19" cy="19" r="19" />
         </svg>
-        <button ref={ballRef} type="button" className="selected-game__ball" aria-label="Slingshot: drag left and release to shoot" title="Drag left to aim, then release. Keyboard: arrows to aim, Space to shoot."><span className="selected-game__hint-rings" hidden={hasLaunchedRef.current} aria-hidden="true" /><span className="selected-game__target-hint" hidden aria-hidden="true" /><span className="selected-game__ball-core" /><span className="selected-game__drag-hint" hidden={hasLaunchedRef.current} aria-hidden="true">drag me</span></button>
+        <button ref={ballRef} type="button" className="selected-game__ball" aria-label="Slingshot: drag left and release to shoot" title="Drag left to aim, then release. Keyboard: arrows to aim, Space to shoot."><span className="selected-game__hint-rings" hidden={hasLaunchedRef.current} aria-hidden="true" /><span className="selected-game__ball-core" /><span className="selected-game__drag-hint" hidden={hasLaunchedRef.current} aria-hidden="true">drag me</span></button>
       </div>}
     </div>
   );
