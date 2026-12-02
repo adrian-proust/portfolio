@@ -49,6 +49,7 @@ export const gameUpgrades = [
 ];
 
 export const gameResetLabel = 'Reset upgrades & high scores';
+export const slingshotTargetLabel = 'Show the slingshot ball';
 export const gameScoreContent = {
   playerLabel: 'Your best',
   adrianLabel: 'Adrian best',
@@ -114,12 +115,10 @@ export const socials: SocialLink[] = [
 export const about = {
   lead: 'Trilingual Game Design Enthusiast',
   contactLabel: 'Get in touch',
-  languagesLabel: 'Spoken languages',
   sectionNames: { skills: 'Skills', education: 'Education' },
   paragraphs: [
-    "Hi! I'm Adrian and I hope you're having fun checking out my portfolio. This website offers a glimpse into the creative thinking I have explored in recent years across different projects and fields.",
-    'Whether in video games or live events, I cannot help but take a fresh, critical look at the games I create or play.',
-    'These seemingly varied perspectives converge on a single goal: to offer new video game experiences shaped by a sense of freedom.',
+    "Hi! I'm Adrian and I hope you're having fun checking out my portfolio.",
+    'This website offers a glimpse into my creative process in recent years, across a number of projects and fields. Whether in video games, board games or live events, I’ve faced various challenges in design. All these opportunities made me strive to devise concrete and helpful methods for all my future projects.',
   ],
 };
 

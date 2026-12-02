@@ -1,4 +1,4 @@
-import { about, contact, profile, resumeLink } from '../data/portfolio';
+import { about, contact, resumeLink } from '../data/portfolio';
 import MarqueeBanner from './MarqueeBanner';
 import Skills from './Skills';
 import Education from './Education';
@@ -28,9 +28,6 @@ export default function About({ onSelectProject }: { onSelectProject: (project: 
                 </a>
                 <a className="about__contact" href={`mailto:${contact.email}`}>{about.contactLabel}</a>
               </div>
-              <ul className="about__languages" aria-label={about.languagesLabel}>
-                {profile.languages.map((language) => <li key={language.name}>{language.name}</li>)}
-              </ul>
             </div>
           </div>
         </div>

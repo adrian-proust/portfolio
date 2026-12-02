@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { slingshotTargetLabel } from '../data/portfolio';
 import { stretchedProjectileHit, projectileStretch, targetDifficulty, projectileSettings } from '../lib/slingshotGame';
 import './SelectedWorkPlayground.css';
 
@@ -38,6 +39,8 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
     let growAnimation: Animation | undefined;
     let ballGrowAnimation: Animation | undefined;
     let handleShake: Animation | undefined;
+    let targetHintAnimation: Animation | undefined;
+    const targetHint = ball.querySelector<HTMLElement>('.selected-game__target-hint');
     const ballCore = ball.querySelector('.selected-game__ball-core');
     const dragHint = ball.querySelector<HTMLElement>('.selected-game__drag-hint');
     const hintRings = ball.querySelector<HTMLElement>('.selected-game__hint-rings');
@@ -77,6 +80,8 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
       growAnimation?.cancel();
       ballGrowAnimation?.cancel();
       handleShake?.cancel();
+      targetHintAnimation?.cancel();
+      if (targetHint) targetHint.hidden = true;
     };
     const lines = Array.from(ropes.querySelectorAll('line'));
     const handle = ropes.querySelector('path');
@@ -255,6 +260,24 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
         fire();
       }
     };
+    const highlightBall = () => {
+      if (!targetHint) return;
+      targetHintAnimation?.cancel();
+      targetHint.hidden = false;
+      const animation = targetHint.animate([
+        { transform: 'scale(1)', opacity: 1 },
+        { transform: `scale(${reducedMotion.matches ? 1 : 1.45})`, opacity: 0 },
+      ], { duration: 900, iterations: 2, easing: 'ease-out' });
+      targetHintAnimation = animation;
+      animation.finished.then(() => {
+        if (targetHintAnimation === animation) targetHint.hidden = true;
+      }, () => {});
+    };
+    const targetKeys = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      if (!event.repeat) highlightBall();
+    };
     const measure = () => {
       width = area.clientWidth;
       height = area.clientHeight;
@@ -294,6 +317,8 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
     ball.addEventListener('pointercancel', cancel);
     ball.addEventListener('lostpointercapture', cancel);
     ball.addEventListener('keydown', keys);
+    target.addEventListener('click', highlightBall);
+    target.addEventListener('keydown', targetKeys);
     const pause = () => { active = false; reset(); clearEffects(); };
     window.addEventListener('blur', pause);
     const syncActive = () => {
@@ -315,6 +340,8 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
       ball.removeEventListener('pointercancel', cancel);
       ball.removeEventListener('lostpointercapture', cancel);
       ball.removeEventListener('keydown', keys);
+      target.removeEventListener('click', highlightBall);
+      target.removeEventListener('keydown', targetKeys);
       window.removeEventListener('blur', pause);
       window.removeEventListener('focus', syncActive);
       difficultyRef.current = () => {};
@@ -327,10 +354,10 @@ export default function SelectedWorkPlayground({ children, enabled, score, onHit
       {children}
       {enabled && <div className="selected-game__layer">
         <svg ref={ropesRef} className="selected-game__ropes" aria-hidden="true"><path className="selected-game__handle" /><line /><line /><path className="selected-game__aim" visibility="hidden" /></svg>
-        <svg ref={targetRef} className="selected-game__target" viewBox="0 0 38 38" aria-hidden="true">
+        <svg ref={targetRef} className="selected-game__target" viewBox="0 0 38 38" role="button" tabIndex={0} aria-label={slingshotTargetLabel}>
           <g><circle cx="19" cy="19" r="18" /><circle cx="19" cy="19" r="11" /><circle cx="19" cy="19" r="2" /></g>
         </svg>
-        <button ref={ballRef} type="button" className="selected-game__ball" aria-label="Slingshot: drag left and release to shoot" title="Drag left to aim, then release. Keyboard: arrows to aim, Space to shoot."><span className="selected-game__hint-rings" hidden={hasLaunchedRef.current} aria-hidden="true" /><span className="selected-game__ball-core" /><span className="selected-game__drag-hint" hidden={hasLaunchedRef.current} aria-hidden="true">drag me</span></button>
+        <button ref={ballRef} type="button" className="selected-game__ball" aria-label="Slingshot: drag left and release to shoot" title="Drag left to aim, then release. Keyboard: arrows to aim, Space to shoot."><span className="selected-game__hint-rings" hidden={hasLaunchedRef.current} aria-hidden="true" /><span className="selected-game__target-hint" hidden aria-hidden="true" /><span className="selected-game__ball-core" /><span className="selected-game__drag-hint" hidden={hasLaunchedRef.current} aria-hidden="true">drag me</span></button>
       </div>}
     </div>
   );
